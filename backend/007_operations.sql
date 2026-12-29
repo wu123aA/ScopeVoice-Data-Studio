@@ -1,0 +1,14 @@
+CREATE TABLE trash_state(campaign_id TEXT PRIMARY KEY REFERENCES campaigns(id),stage TEXT NOT NULL,stamp TEXT NOT NULL,fingerprint TEXT NOT NULL);
+CREATE TABLE retired_invites(hash TEXT PRIMARY KEY,stamp TEXT NOT NULL);
+CREATE TABLE in_flight(id TEXT PRIMARY KEY,campaign_id TEXT NOT NULL REFERENCES campaigns(id),started INTEGER NOT NULL);
+CREATE TABLE task_audit(request_id TEXT PRIMARY KEY,actor TEXT NOT NULL,stamp TEXT NOT NULL,action TEXT NOT NULL,signature TEXT NOT NULL,result TEXT NOT NULL);
+CREATE TABLE retained_consents(id TEXT PRIMARY KEY,participant_id TEXT NOT NULL REFERENCES participants(id),campaign_id TEXT NOT NULL,version TEXT,terms TEXT,accepted_at TEXT,withdrawn_at TEXT,deleted_at TEXT);
+CREATE TABLE voice_presets(name TEXT PRIMARY KEY,config TEXT NOT NULL,chosen INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE voice_batches(id TEXT PRIMARY KEY,signature TEXT NOT NULL,created_at TEXT NOT NULL,actor TEXT NOT NULL,settings TEXT NOT NULL,state TEXT NOT NULL);
+CREATE TABLE voice_jobs(batch_id TEXT NOT NULL REFERENCES voice_batches(id),rev TEXT NOT NULL REFERENCES item_revisions(id),text TEXT NOT NULL,spoken TEXT NOT NULL,previous TEXT REFERENCES demos(id),prior_ready TEXT REFERENCES demos(id),output TEXT REFERENCES demos(id),state TEXT NOT NULL,note TEXT NOT NULL,risk TEXT NOT NULL,adopted INTEGER DEFAULT 0,identical INTEGER DEFAULT 0,PRIMARY KEY(batch_id,rev));
+CREATE INDEX voices_pending ON voice_jobs(batch_id,state);
+CREATE UNIQUE INDEX voices_by_asset ON voice_jobs(output);
+CREATE INDEX voices_for_rev ON voice_jobs(rev);
+CREATE TABLE voice_choices(rev TEXT PRIMARY KEY REFERENCES item_revisions(id),asset TEXT REFERENCES demos(id));
+CREATE INDEX assignment_consent ON assignments(consent_id);
+CREATE INDEX consent_campaign ON consents(campaign_id);

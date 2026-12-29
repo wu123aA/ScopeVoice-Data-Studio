@@ -1,0 +1,66 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ScopeVoice · 示范音听审</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f6fa;color:#142d46;font:15px/1.55 'Microsoft YaHei',sans-serif}header{background:#10243b;color:white;padding:19px max(3%,(100% - 1180px)/2);display:flex;align-items:center;justify-content:space-between}header b{font-size:21px}header button{color:#173a53}main{max-width:1220px;margin:17px auto;padding:0 20px}
+button,input,select,textarea{padding:9px 10px;border-radius:8px;background:white;color:inherit;border:1px solid #cbdbe5;font:inherit;max-width:100%}button,select{cursor:pointer}button:hover,.current{color:#00796c;background:#deefee}button:disabled{opacity:.45}.primary{background:#00796c;color:white}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:9px 0}
+small{display:block;color:#506981;font-size:13px}main>small{margin-bottom:12px}.grid{display:grid;grid-template-columns:310px minmax(0,1fr);gap:17px}article,aside{min-width:0;background:white;padding:18px;border:1px solid #dae6ea;border-radius:14px;align-self:start}
+#list{max-height:74vh;overflow:auto}#list button{width:100%;border:0;text-align:left;padding:10px;border-bottom:1px solid #e7eef2;overflow-wrap:anywhere}
+h2{margin:8px 0;font:600 23px/1.25 Segoe UI;color:#183552}strong{color:#00786d}.warning{color:#924715}section{background:#eff8f6;border-radius:10px;padding:10px 15px}audio{width:100%;height:38px;margin:7px auto}.scores{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}.scores select{display:block;width:100%}#note{flex:1;min-width:180px}details{margin:10px 0}summary{cursor:pointer;color:#00685e}table{border-collapse:collapse;text-align:left;width:100%}td,th{padding:6px;border-bottom:1px solid #deebef}#score{margin-left:auto}#map{overflow:auto}
+@media(max-width:850px){.grid{display:flex;flex-direction:column-reverse}article,aside{width:100%}.scores{grid-template-columns:1fr 1fr}main{padding:0 9px}header b{font-size:16px}#list{max-height:40vh}}
+</style><header><b>ScopeVoice　示范音听审</b><button id="save">导出评分 JSON</button></header><main>
+<div class=row><select id="voice"><option value="">全部声音</option></select><select id="filter"><option value="">全部记录</option><option value="tech">技术复核</option><option value="asr">识别差异</option><option value="severe">严重问题</option><option value="empty">未评完</option><option value="heard">已抽听</option></select><input type="search" id="search" placeholder="搜索编号、原文或读法"><strong id="size"></strong><small id="storage"></small></div>
+<small>按音轨独立评分。技术检测和 Whisper 仅提示待查位置，分数由听审员填写。评分存在当前浏览器，关闭前请导出。此页不修改示范、语料或训练标签。</small>
+<details><summary>分声音质量统计与人工评分进度</summary><div id="map"></div></details>
+<div class="grid"><aside id=list></aside><article>
+<div id="nav" class="row"><button id="back">上一条</button><button id="next">下一条</button><strong id="id"></strong><span id="score"></span></div>
+<h2 id="text"></h2><section><strong id="read"></strong><small id="focus"></small></section><audio controls preload="metadata"></audio>
+<div class="row"><button id="play" class="primary">从头播放</button><select id="rate"><option value="1">1.0× 原速</option><option value="0.8">0.8× 慢速</option><option value="1.2">1.2× 快速</option></select><span id="quality"></span></div>
+<small id="metrics"></small><p id="hyp"></p><small class="warning" id="diff"></small><small id="heard"></small>
+<div id="scores" class="scores"></div><small>每项填 1–5 分，5 分最佳。无对应内容时可选不适用，按适用权重折算百分制。严重问题单列，优先于分数。</small>
+<div class="row"><select id="severe"><option value="">严重问题待判定</option><option>未发现严重错误</option><option>专业术语错误</option><option>数字或符号错误</option><option>单位或前缀错误</option><option>漏读或缺句</option><option>多读或其他</option></select><input id="note" placeholder="时间点、听到的读法、疑问"></div>
+</article></div></main><script>
+const data=__TRACKS__,summary=__SUMMARY__, $=q=>document.querySelector(q),el=t=>document.createElement(t),audio=$('audio'), weights=[30,25,20,10,10,5],dims=['术语','数字与单位','清晰度','自然程度','节奏与停顿','完整性'];
+const db='scopevoice-review-054';let votes={},idx=0,items=[],active=null;
+try{votes=JSON.parse(localStorage.getItem(db)||'{}')}catch{$('#storage').textContent='本地存储不可用，请及时导出'}
+for(let v of summary)$('#voice').add(new Option(v.voice,v.voice))
+for(let [i,label] of dims.entries()){let l=el('label');l.textContent=label+' · '+weights[i]+'%';let s=el('select');for(let v of ['','1','2','3','4','5','不适用'])s.add(new Option(v||'未评分',v));l.append(s);$('#scores').append(l);s.onchange=vote}
+const fields=Array.from(document.querySelectorAll('#scores select'))
+function result(v){
+ if(!v||!v.severe||!v.points.every(Boolean))return null
+ let sum=0,total=0;v.points.forEach((x,i)=>{if(+x){sum+=+x*weights[i];total+=weights[i]}})
+ return total?+(sum*20/total).toFixed(1):null
+}
+function severe(v){return !!v?.severe&&v.severe!=='未发现严重错误'}
+function tally(){
+ const v=votes[active?.file];$('#score').textContent=severe(v)?'严重问题，需单独复核':(result(v)??'未完成')+' / 100';
+ $('#map').innerHTML='<table><tr><th>声音</th><th>条数</th><th>技术复核</th><th>技术失败</th><th>识别差异</th><th>完评</th><th>严重</th><th>人工均分</th></tr>'+summary.map(g=>{let vv=data.filter(t=>t.voice===g.voice).map(t=>votes[t.file]),nums=vv.map(result).filter(p=>p!=null);return '<tr>'+[g.voice,g.n,g.tech_review,g.tech_fail,g.asr_differences,nums.length,vv.filter(severe).length,nums.length?(nums.reduce((a,b)=>a+b,0)/nums.length).toFixed(1):'—'].map(x=>'<td>'+x+'</td>').join('')+'</tr>'}).join('')+'</table>'
+}
+function vote(){
+ if(!active)return
+ votes[active.file]={file:active.file,sha256:active.sha256,points:fields.map(f=>f.value),severe:$('#severe').value,note:$('#note').value}
+ try{localStorage.setItem(db,JSON.stringify(votes));$('#storage').textContent='已保存至本机浏览器'}catch{$('#storage').textContent='未持久保存，请导出'}
+ tally()
+}
+function select(i){
+ audio.pause();idx=i;let t=active=items[i];$('article').hidden=!t;tally();if(!t)return
+ $('#back').disabled=i===0;$('#next').disabled=i===items.length-1;
+ $('#list .current')?.classList.remove('current');$('#list').children[i].className='current';$('#list').children[i].scrollIntoView({block:'nearest'})
+ const put=(id,value)=>$('#'+id).textContent=value;
+ put('id',t.id+' · '+t.voice);put('text',t.text);put('read',t.spoken);put('focus',t.focus);
+ put('quality',t.status+'　'+(t.errors||t.warnings||'技术检查通过'));put('metrics',t.duration_s+' 秒 · 有效信号 '+t.effective_s+' 秒 · 首尾静音 '+t.lead_s+' / '+t.tail_s+' 秒 · RMS '+t.rms_dbfs+' dBFS · 峰值 '+t.peak_dbfs+' dBFS');
+ put('hyp','Whisper　'+(t.asr||'NOT RUN'));put('diff',t.asr_difference||'归一化后未发现文字差异');put('heard',t.listen?'模型抽听　'+t.listen:'');
+ audio.src='../../v053/试听包/audio/'+encodeURIComponent(t.file);audio.playbackRate=+$('#rate').value
+ let v=votes[t.file];fields.forEach((f,k)=>f.value=v?.points[k]||'');$('#severe').value=v?.severe||'';$('#note').value=v?.note||''
+}
+function filter(){
+ const v=$('#voice').value,k=$('#filter').value,q=$('#search').value.trim().toLowerCase()
+ items=data.filter(t=>(!v||v===t.voice)&&[t.id,t.text,t.spoken].join(' ').toLowerCase().includes(q)&&(!k||{tech:t.status!=='PASS',asr:t.asr&&t.asr_difference,severe:severe(votes[t.file]),empty:result(votes[t.file])==null,heard:t.listen}[k]))
+ $('#list').replaceChildren();$('#size').textContent=items.length+' / '+data.length
+ items.forEach((t,i)=>{let b=el('button'),s=el('small');s.textContent=t.text;b.append(t.id+' · '+t.voice,s);b.onclick=()=>select(i);$('#list').append(b)});select(0)
+}
+$('#voice').onchange=$('#filter').onchange=$('#search').oninput=filter;$('#note').oninput=$('#severe').onchange=vote;
+$('#back').onclick=()=>select(idx-1);$('#next').onclick=()=>select(idx+1);$('#rate').onchange=()=>audio.playbackRate=+$('#rate').value;
+$('#play').onclick=()=>{audio.currentTime=0;audio.play().catch(()=>$('#quality').textContent='音频不可用，请保留原试听包路径')};
+$('#save').onclick=()=>{let a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({dims,weights,ratings:Object.values(votes).map(v=>({...v,score:result(v),critical:severe(v)}))},null,2)],{type:'application/json'}));a.download='ScopeVoice-听审.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+filter()
+</script></html>

@@ -1,0 +1,11 @@
+{
+ "DEMO-07-af_heart-v2": "可辨 twenty millivolts，Whisper 用小写 mv，注意大小写差异。",
+ "LOCAL-05-JennyNeural": "high refresh 连得很紧，听起来像 higher fresh，建议与慢速对比。",
+ "LOCAL-06-JennyNeural": "off 可辨，high refresh 的词界容易混淆。",
+ "LOCAL-07-JennyNeural": "fast 与 acquisition 连读，能辨词尾，建议复核词首。",
+ "LOCAL-07-af_bella-v2": "acquisition 首音较弱，未听出单独多余音节。",
+ "LOCAL-10-af_heart-v2": "Set 与 acquisition 相连，未听出明确缺词。",
+ "LOCAL-10-af_bella-v2": "acquisition 起始弱元音可能被转写成独立冠词，需人听核对。",
+ "LOCAL-10-am_michael-v2": "acquisition 主重音可辨，识别拼写有差异。",
+ "LOCAL-10-bf_emma-v2": "可辨 acquisition，主重音清楚，识别拼写有差异。"
+}
